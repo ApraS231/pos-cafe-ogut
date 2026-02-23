@@ -7,6 +7,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uikit@3.17.11/dist/css/uikit.min.css" />
     <script src="https://cdn.jsdelivr.net/npm/uikit@3.17.11/dist/js/uikit.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/uikit@3.17.11/dist/js/uikit-icons.min.js"></script>
 
@@ -40,7 +41,7 @@
             <div class="flex gap-4 items-center">
                 <div class="relative w-80">
                     <span class="absolute inset-y-0 left-0 flex items-center pl-5 text-gray-400" uk-icon="icon: search"></span>
-                    <input type="text" id="searchInput" placeholder="Cari menu..." class="w-full pl-14 pr-5 py-3.5 rounded-full bg-white border-none shadow-sm focus:ring-2 focus:ring-[#4F00FF] outline-none font-medium text-gray-700">
+                    <input type="text" id="searchInput" value="{{ request('search') }}" placeholder="Cari menu... (Enter)" class="w-full pl-14 pr-5 py-3.5 rounded-full bg-white border-none shadow-sm focus:ring-2 focus:ring-[#4F00FF] outline-none font-medium text-gray-700">
                 </div>
                 <button class="bg-white p-3.5 rounded-full shadow-sm text-gray-500 hover:text-[#4F00FF] transition-colors">
                     <span uk-icon="icon: list"></span>
@@ -49,9 +50,9 @@
         </div>
 
         <div class="flex gap-3 overflow-x-auto pb-6 scrollbar-hide">
-            <button class="px-7 py-3 rounded-full bg-[#1A1A1A] text-white font-bold text-sm whitespace-nowrap shadow-md">All Menu</button>
+            <a href="{{ route('pos.index') }}" class="px-7 py-3 rounded-full {{ !request('category') ? 'bg-[#1A1A1A] text-white' : 'bg-white text-gray-600' }} font-bold text-sm whitespace-nowrap shadow-md hover:no-underline">All Menu</a>
             @foreach($categories as $cat)
-                <button class="px-7 py-3 rounded-full bg-white text-gray-600 font-bold text-sm whitespace-nowrap shadow-sm hover:bg-gray-50 transition-colors">{{ $cat }}</button>
+                <a href="{{ route('pos.index', ['category' => $cat]) }}" class="px-7 py-3 rounded-full {{ request('category') == $cat ? 'bg-[#1A1A1A] text-white' : 'bg-white text-gray-600' }} font-bold text-sm whitespace-nowrap shadow-sm hover:bg-gray-50 hover:text-gray-900 hover:no-underline transition-colors">{{ $cat }}</a>
             @endforeach
         </div>
 
@@ -60,14 +61,18 @@
                 @foreach($products as $product)
                 <div class="bg-white rounded-[2rem] p-5 shadow-sm flex flex-col group hover:shadow-md transition-shadow">
                     <div class="w-full h-44 bg-gray-50 rounded-[1.5rem] mb-5 overflow-hidden flex items-center justify-center">
-                        <img src="https://ui-avatars.com/api/?name={{ urlencode($product->name) }}&background=F4F5F9&color=4F00FF&size=300" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        @if($product->image)
+                            <img src="{{ $product->image }}" alt="{{ $product->name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        @else
+                            <img src="https://ui-avatars.com/api/?name={{ urlencode($product->name) }}&background=F4F5F9&color=4F00FF&size=300" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        @endif
                     </div>
                     
                     <h3 class="font-bold text-gray-800 text-lg leading-tight mb-4">{{ $product->name }}</h3>
                     
                     <div class="flex justify-between items-center mt-auto pt-2">
                         <span class="font-extrabold text-xl text-gray-900">Rp {{ number_format($product->price, 0, ',', '.') }}</span>
-                        <button onclick="addToCart({{ $product->id }}, '{{ addslashes($product->name) }}', {{ $product->price }})" class="w-12 h-12 bg-[#1A1A1A] hover:bg-[#4F00FF] text-white rounded-full flex items-center justify-center shadow-md transition-all active:scale-90">
+                        <button onclick="addToCart({{ $product->id }}, '{{ addslashes($product->name) }}', {{ $product->price }}, '{{ addslashes($product->image ?? '') }}')" class="w-12 h-12 bg-[#1A1A1A] hover:bg-[#4F00FF] text-white rounded-full flex items-center justify-center shadow-md transition-all active:scale-90">
                             <span uk-icon="icon: plus"></span>
                         </button>
                     </div>
@@ -171,12 +176,12 @@
         }
 
         // 2. Tambah Barang ke Keranjang
-        function addToCart(id, name, price) {
+        function addToCart(id, name, price, image) {
             let existingItem = cart.find(item => item.id === id);
             if (existingItem) {
                 existingItem.qty += 1;
             } else {
-                cart.push({ id, name, price, qty: 1 });
+                cart.push({ id, name, price, image, qty: 1 });
             }
             renderCartUI();
         }
@@ -214,12 +219,14 @@
 
             cart.forEach(item => {
                 total += (item.price * item.qty);
+                let imageUrl = item.image ? item.image : `https://ui-avatars.com/api/?name=${encodeURIComponent(item.name)}&background=F4F5F9&color=4F00FF`;
+
                 // Komponen UI Item Keranjang yang serasi dengan desain gambar
                 container.innerHTML += `
                     <div class="flex items-center justify-between bg-white p-2 rounded-2xl">
                         <div class="flex gap-4 items-center">
                             <div class="w-16 h-16 bg-gray-50 rounded-[1.2rem] overflow-hidden shrink-0">
-                                <img src="https://ui-avatars.com/api/?name=${encodeURIComponent(item.name)}&background=F4F5F9&color=4F00FF" class="w-full h-full object-cover">
+                                <img src="${imageUrl}" class="w-full h-full object-cover">
                             </div>
                             <div>
                                 <h4 class="font-bold text-gray-800 text-base leading-tight mb-1">${item.name}</h4>
@@ -333,11 +340,19 @@
             }
         }
 
-        // Fungsi Pencarian (Opsional: Filter langsung di sisi klien)
-        document.getElementById('searchInput').addEventListener('input', function(e) {
-            let keyword = e.target.value.toLowerCase();
-            // Implementasi pencarian bisa diarahkan ulang via GET atau difilter dengan JS.
-            // Saat ini form search belum disubmit otomatis.
+        // Fungsi Pencarian
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                let keyword = e.target.value;
+                let url = new URL(window.location.href);
+                if (keyword) {
+                    url.searchParams.set('search', keyword);
+                    url.searchParams.delete('category'); // Reset category on search
+                } else {
+                    url.searchParams.delete('search');
+                }
+                window.location.href = url.toString();
+            }
         });
     </script>
 </body>
